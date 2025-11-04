@@ -1,0 +1,15 @@
+{
+  "name": "Sample Product",
+  "description": "This is a sample product description",
+  "sku": "SKU-001",
+  "price": 99.99,
+  "category": "electronics",
+  "inventory": 100,
+  "active": true,
+  "specifications": {
+    "weight": "1.5kg",
+    "dimensions": "10x5x2 inches",
+    "color": "Black"
+  },
+  "tags": ["new", "featured", "bestseller"]
+}

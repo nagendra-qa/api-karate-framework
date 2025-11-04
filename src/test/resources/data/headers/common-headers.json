@@ -1,0 +1,6 @@
+{
+  "Content-Type": "application/json",
+  "Accept": "application/json",
+  "Accept-Encoding": "gzip, deflate",
+  "User-Agent": "Karate-Test-Framework/1.0"
+}

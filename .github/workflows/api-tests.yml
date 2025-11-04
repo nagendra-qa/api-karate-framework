@@ -1,0 +1,126 @@
+name: Karate API Tests
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+  schedule:
+    # Run tests daily at 2 AM UTC
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Environment to test'
+        required: true
+        default: 'qa'
+        type: choice
+        options:
+          - dev
+          - qa
+          - staging
+          - prod
+      test_suite:
+        description: 'Test suite to run'
+        required: true
+        default: 'smoke'
+        type: choice
+        options:
+          - smoke
+          - regression
+          - sanity
+          - all
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        java-version: [17]
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+
+    - name: Set up JDK ${{ matrix.java-version }}
+      uses: actions/setup-java@v3
+      with:
+        java-version: ${{ matrix.java-version }}
+        distribution: 'temurin'
+        cache: maven
+
+    - name: Cache Maven packages
+      uses: actions/cache@v3
+      with:
+        path: ~/.m2
+        key: ${{ runner.os }}-m2-${{ hashFiles('**/pom.xml') }}
+        restore-keys: ${{ runner.os }}-m2
+
+    - name: Run Smoke Tests
+      if: github.event.inputs.test_suite == 'smoke' || github.event.inputs.test_suite == '' || github.event_name != 'workflow_dispatch'
+      run: |
+        mvn test -Dkarate.env=${{ github.event.inputs.environment || 'qa' }} -P smoke
+
+    - name: Run Regression Tests
+      if: github.event.inputs.test_suite == 'regression'
+      run: |
+        mvn test -Dkarate.env=${{ github.event.inputs.environment || 'qa' }} -P regression
+
+    - name: Run All Tests
+      if: github.event.inputs.test_suite == 'all'
+      run: |
+        mvn test -Dkarate.env=${{ github.event.inputs.environment || 'qa' }}
+
+    - name: Upload Test Reports
+      if: always()
+      uses: actions/upload-artifact@v3
+      with:
+        name: test-reports
+        path: |
+          target/karate-reports/**/*
+          target/surefire-reports/**/*
+          target/logs/**/*
+
+    - name: Publish Test Results
+      if: always()
+      uses: dorny/test-reporter@v1
+      with:
+        name: Karate Test Results
+        path: 'target/surefire-reports/*.xml'
+        reporter: java-junit
+
+    - name: Comment PR with Results
+      if: github.event_name == 'pull_request' && always()
+      uses: actions/github-script@v6
+      with:
+        script: |
+          const fs = require('fs');
+          const reportPath = 'target/karate-reports/karate-summary.html';
+          if (fs.existsSync(reportPath)) {
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: '✅ API tests completed! Check the artifacts for detailed reports.'
+            });
+          }
+
+    - name: Send Slack Notification
+      if: failure()
+      uses: slackapi/slack-github-action@v1
+      with:
+        payload: |
+          {
+            "text": "❌ Karate API Tests Failed on ${{ github.event.inputs.environment || 'qa' }} environment",
+            "blocks": [
+              {
+                "type": "section",
+                "text": {
+                  "type": "mrkdwn",
+                  "text": "❌ *Karate API Tests Failed*\n*Environment:* ${{ github.event.inputs.environment || 'qa' }}\n*Branch:* ${{ github.ref }}\n*Commit:* ${{ github.sha }}"
+                }
+              }
+            ]
+          }
+      env:
+        SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}

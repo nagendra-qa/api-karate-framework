@@ -1,0 +1,25 @@
+{
+  "customerId": "CUST-001",
+  "orderNumber": "ORD-12345",
+  "items": [
+    {
+      "productId": "PROD-001",
+      "quantity": 2,
+      "price": 99.99
+    },
+    {
+      "productId": "PROD-002",
+      "quantity": 1,
+      "price": 149.99
+    }
+  ],
+  "shippingAddress": {
+    "street": "123 Main St",
+    "city": "New York",
+    "state": "NY",
+    "zipCode": "10001",
+    "country": "USA"
+  },
+  "paymentMethod": "credit_card",
+  "notes": "Please deliver before 5 PM"
+}
